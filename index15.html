@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カレーTODOアプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@400;500&display=swap');
+        
+        body {
+            font-family: 'Kiwi Maru', serif;
+            background-color: #fffbeb;
+        }
+        .step-transition {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .progress-bar {
+            transition: width 0.5s ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .shake {
+            animation: shake 0.4s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-xl overflow-hidden border-4 border-yellow-400">
+        <!-- Header -->
+        <div class="bg-yellow-400 p-6 text-center">
+            <h1 class="text-2xl font-bold text-yellow-900">🍛 カレー・プロジェクト</h1>
+            <div class="mt-4 bg-yellow-200 rounded-full h-3 overflow-hidden">
+                <div id="progress" class="progress-bar bg-orange-500 h-full" style="width: 12.5%"></div>
+            </div>
+            <p id="progress-text" class="text-xs mt-2 font-bold text-yellow-800 uppercase tracking-widest">Step 1 / 8</p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="p-8 min-h-[420px] flex flex-col justify-between">
+            <div id="step-content" class="step-transition">
+                <div class="flex items-center gap-3 mb-2">
+                    <span id="step-number" class="bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-sm font-bold">工程 1</span>
+                </div>
+                <h2 id="step-title" class="text-2xl font-bold text-gray-800 mb-4">具材を切る</h2>
+                
+                <div id="desc-container">
+                    <p id="step-desc" class="text-gray-600 leading-relaxed mb-6"></p>
+                </div>
+                
+                <!-- Alert Message -->
+                <div id="alert-box" class="hidden bg-red-50 border-l-4 border-red-400 p-4 mb-6 shake">
+                    <p id="alert-msg" class="text-red-700 text-sm font-bold"></p>
+                </div>
+            </div>
+
+            <!-- Controls Area -->
+            <div class="space-y-4">
+                <!-- Question Display (Only for checkable steps) -->
+                <div id="question-area" class="hidden">
+                    <div class="text-center mb-4 bg-orange-50 py-3 rounded-xl border border-orange-200">
+                        <p id="question-text" class="text-lg font-bold text-orange-700">火は通っていますか？</p>
+                    </div>
+                </div>
+
+                <!-- YES / NO Buttons -->
+                <div id="check-area" class="hidden grid grid-cols-2 gap-4">
+                    <button id="yes-btn" onclick="handleCheck(true)" class="bg-green-500 hover:bg-green-600 text-white font-bold py-5 rounded-2xl shadow-lg transform active:scale-95 transition-all text-xl">
+                        はい (YES)
+                    </button>
+                    <button id="no-btn" onclick="handleCheck(false)" class="bg-red-400 hover:bg-red-500 text-white font-bold py-5 rounded-2xl shadow-lg transform active:scale-95 transition-all text-xl">
+                        いいえ (NO)
+                    </button>
+                </div>
+
+                <!-- Normal Next Button -->
+                <button id="next-btn" onclick="nextStep()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-5 rounded-2xl shadow-lg transform active:scale-95 transition-all text-xl">
+                    次へ進む
+                </button>
+
+                <!-- Reset Button -->
+                <button id="reset-btn" onclick="resetApp()" class="hidden w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-5 rounded-2xl shadow-lg transform active:scale-95 transition-all text-xl">
+                    最初から作り直す
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 1;
+        const steps = [
+            { id: 1, title: "具材を切る", desc: "お肉、人参、じゃがいも、玉ねぎを切りましょう。怪我に気をつけて！", needsCheck: false },
+            { id: 2, title: "具材を炒める", desc: "鍋に油を熱し、具材を炒めます。香ばしい香りがするまで炒めましょう。", needsCheck: true, question: "火は通っていますか？", alert: "【確認】具材にしっかり火を通してください！火が通るまで炒め続けましょう。" },
+            { id: 3, title: "水を沸騰させる", desc: "鍋に水を入れ、強火で沸騰させます。", needsCheck: false },
+            { id: 4, title: "具材を煮込む", desc: "アクを取りながら、具材が柔らかくなるまでじっくり煮込みましょう。", needsCheck: true, question: "火は通っていますか？", alert: "【確認】まだ具材が硬いようです！芯まで熱が通るまで煮込んでください。" },
+            { id: 5, title: "ルーを入れる", desc: "一旦火を止めてから、カレーのルーを割り入れます。", needsCheck: false },
+            { id: 6, title: "とろみを出す", desc: "再び弱火にかけ、ルーを溶かしながら全体を混ぜます。", needsCheck: true, question: "とろみはついていますか？", alert: "【確認】ルーをしっかり溶かして調整してください。とろみがつくまで煮込みましょう。" },
+            { id: 7, title: "ライスにかける", desc: "お皿に盛ったライスの上に、たっぷりとカレーをかけて完成です！", needsCheck: false },
+            { id: 8, title: "完成！！", desc: "おいしいカレーの出来上がりです！お疲れ様でした。", isFinal: true }
+        ];
+
+        function updateUI() {
+            const step = steps[currentStep - 1];
+            const content = document.getElementById("step-content");
+            const alertBox = document.getElementById("alert-box");
+            
+            // Fade effect
+            content.style.opacity = "0";
+            
+            setTimeout(() => {
+                // Update text
+                document.getElementById("step-number").innerText = `工程 ${step.id}`;
+                document.getElementById("step-title").innerText = step.title;
+                document.getElementById("step-desc").innerText = step.desc;
+                
+                // Reset alert
+                alertBox.classList.add("hidden");
+
+                // Logic for showing buttons
+                const hasCheck = !!step.needsCheck;
+                const isFinal = !!step.isFinal;
+
+                // Toggle visibility
+                if (isFinal) {
+                    document.getElementById("next-btn").classList.add("hidden");
+                    document.getElementById("check-area").classList.add("hidden");
+                    document.getElementById("question-area").classList.add("hidden");
+                    document.getElementById("reset-btn").classList.remove("hidden");
+                } else if (hasCheck) {
+                    document.getElementById("next-btn").classList.add("hidden");
+                    document.getElementById("check-area").classList.remove("hidden");
+                    document.getElementById("question-area").classList.remove("hidden");
+                    document.getElementById("reset-btn").classList.add("hidden");
+                    document.getElementById("question-text").innerText = step.question;
+                } else {
+                    document.getElementById("next-btn").classList.remove("hidden");
+                    document.getElementById("check-area").classList.add("hidden");
+                    document.getElementById("question-area").classList.add("hidden");
+                    document.getElementById("reset-btn").classList.add("hidden");
+                }
+
+                // Update Progress
+                const progressPercent = (currentStep / steps.length) * 100;
+                document.getElementById("progress").style.width = `${progressPercent}%`;
+                document.getElementById("progress-text").innerText = `Step ${currentStep} / ${steps.length}`;
+
+                content.style.opacity = "1";
+            }, 200);
+        }
+
+        function nextStep() {
+            if (currentStep < steps.length) {
+                currentStep++;
+                updateUI();
+            }
+        }
+
+        function handleCheck(isYes) {
+            const step = steps[currentStep - 1];
+            if (isYes) {
+                // If YES, move to next step
+                nextStep();
+            } else {
+                // If NO, show alert and shake
+                const alertBox = document.getElementById("alert-box");
+                const alertMsg = document.getElementById("alert-msg");
+                alertMsg.innerText = step.alert;
+                alertBox.classList.remove("hidden");
+                alertBox.classList.remove("shake");
+                void alertBox.offsetWidth; // Trigger reflow
+                alertBox.classList.add("shake");
+            }
+        }
+
+        function resetApp() {
+            currentStep = 1;
+            updateUI();
+        }
+
+        // Initialize on load
+        window.onload = updateUI;
+    </script>
+</body>
+</html>
